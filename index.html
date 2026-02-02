@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDEN SOLITAIRE /// TOOL 03</title>
+    <style>
+        /* --- SWISS STYLE ARCHITECTURE --- */
+        :root {
+            --bg-color: #e6e6e6; /* Concrete Light */
+            --card-base: #ffffff;
+            --text-main: #1a1a1a;
+            --accent-orange: #ff3300; /* International Orange */
+            --shadow-rest: 0 2px 10px rgba(0,0,0,0.05), 0 1px 3px rgba(0,0,0,0.1);
+            --shadow-lift: 0 15px 30px rgba(0,0,0,0.15), 0 5px 15px rgba(0,0,0,0.1);
+            --font-stack: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            margin: 0;
+            overflow: hidden;
+            font-family: var(--font-stack);
+            user-select: none;
+            /* Subtle noise texture for concrete feel */
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        #game-board {
+            width: 100vw;
+            height: 100vh;
+            display: grid;
+            grid-template-rows: 140px 1fr;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Top Row: Stock, Waste, Foundations */
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+        }
+        
+        .deck-area, .foundation-area {
+            display: flex;
+            gap: 15px;
+        }
+
+        /* Tableau (Bottom Row) */
+        .tableau-area {
+            display: flex;
+            justify-content: space-around;
+            padding-top: 20px;
+            height: 100%;
+        }
+
+        .pile {
+            width: 90px;
+            height: 135px;
+            border: 2px dashed rgba(0,0,0,0.1);
+            border-radius: 8px;
+            position: relative;
+        }
+
+        /* --- THE CARD AESTHETIC --- */
+        .card {
+            width: 90px;
+            height: 135px;
+            background: var(--card-base);
+            border-radius: 6px;
+            position: absolute;
+            box-shadow: var(--shadow-rest);
+            transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s;
+            cursor: grab;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px;
+            box-sizing: border-box;
+            font-weight: 700;
+        }
+
+        .card:active {
+            cursor: grabbing;
+        }
+
+        /* Being dragged state */
+        .card.dragging {
+            box-shadow: var(--shadow-lift);
+            z-index: 1000 !important;
+            transform: scale(1.05); /* Slight lift */
+        }
+
+        /* Colors */
+        .card[data-color="red"] { color: var(--accent-orange); }
+        .card[data-color="black"] { color: var(--text-main); }
+
+        /* Typography Layout */
+        .card-top { font-size: 14px; letter-spacing: -0.5px; }
+        .card-center { 
+            position: absolute; 
+            top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); 
+            font-size: 42px; 
+            letter-spacing: -2px;
+        }
+        .card-bottom { align-self: flex-end; transform: rotate(180deg); font-size: 14px; }
+
+        /* Face Cards (J, Q, K) - Minimalist */
+        .card[data-value="J"] .card-center,
+        .card[data-value="Q"] .card-center,
+        .card[data-value="K"] .card-center {
+            font-size: 60px; /* Massive typography */
+            font-weight: 800;
+        }
+
+        /* Card Back */
+        .card-back {
+            background: #1a1a1a;
+            width: 100%; height: 100%;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back::after {
+            content: "EDEN";
+            color: #333;
+            font-size: 10px;
+            letter-spacing: 2px;
+            font-weight: 900;
+        }
+        
+        /* Utility */
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-board">
+    <div class="top-row">
+        <div class="deck-area">
+            <div id="stock" class="pile"></div> <div id="waste" class="pile"></div> </div>
+        <div class="foundation-area">
+            <div id="foundation-1" class="pile foundation" data-suit="h"></div>
+            <div id="foundation-2" class="pile foundation" data-suit="d"></div>
+            <div id="foundation-3" class="pile foundation" data-suit="c"></div>
+            <div id="foundation-4" class="pile foundation" data-suit="s"></div>
+        </div>
+    </div>
+
+    <div class="tableau-area">
+        <div id="col-1" class="pile tableau"></div>
+        <div id="col-2" class="pile tableau"></div>
+        <div id="col-3" class="pile tableau"></div>
+        <div id="col-4" class="pile tableau"></div>
+        <div id="col-5" class="pile tableau"></div>
+        <div id="col-6" class="pile tableau"></div>
+        <div id="col-7" class="pile tableau"></div>
+    </div>
+</div>
+
+<script>
+    // --- EDEN ENGINE v1.0 ---
+    
+    const suits = ['h', 'd', 'c', 's']; // hearts, diamonds, clubs, spades
+    const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    
+    // Helper to get symbol
+    function getSuitSymbol(suit) {
+        if(suit === 'h') return '♥';
+        if(suit === 'd') return '♦';
+        if(suit === 'c') return '♣';
+        if(suit === 's') return '♠';
+    }
+
+    // Helper to get color
+    function getColor(suit) {
+        return (suit === 'h' || suit === 'd') ? 'red' : 'black';
+    }
+
+    class Card {
+        constructor(suit, value) {
+            this.suit = suit;
+            this.value = value;
+            this.color = getColor(suit);
+            this.faceUp = false;
+            this.element = this.createCardElement();
+        }
+
+        createCardElement() {
+            const el = document.createElement('div');
+            el.classList.add('card');
+            el.dataset.value = this.value;
+            el.dataset.suit = this.suit;
+            el.dataset.color = this.color;
+            
+            // Interaction logic (Basic Drag & Drop placeholder)
+            el.draggable = true;
+            el.addEventListener('dragstart', handleDragStart);
+            
+            this.render(el);
+            return el;
+        }
+
+        render(el) {
+            el.innerHTML = '';
+            if (!this.faceUp) {
+                const back = document.createElement('div');
+                back.classList.add('card-back');
+                el.appendChild(back);
+            } else {
+                const top = document.createElement('div');
+                top.className = 'card-top';
+                top.innerText = `${this.value} ${getSuitSymbol(this.suit)}`;
+                
+                const center = document.createElement('div');
+                center.className = 'card-center';
+                // If it's a face card, just show the Letter, else show suit
+                if(['J','Q','K'].includes(this.value)) {
+                    center.innerText = this.value;
+                } else {
+                    center.innerText = getSuitSymbol(this.suit);
+                }
+
+                const bottom = document.createElement('div');
+                bottom.className = 'card-bottom';
+                bottom.innerText = `${this.value} ${getSuitSymbol(this.suit)}`;
+
+                el.appendChild(top);
+                el.appendChild(center);
+                el.appendChild(bottom);
+            }
+        }
+        
+        flip() {
+            this.faceUp = !this.faceUp;
+            this.render(this.element);
+        }
+    }
+
+    // Game State
+    let deck = [];
+    
+    function initGame() {
+        // 1. Create Deck
+        deck = [];
+        for(let s of suits) {
+            for(let v of values) {
+                deck.push(new Card(s, v));
+            }
+        }
+        
+        // 2. Shuffle (Fisher-Yates)
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+
+        // 3. Deal to Tableau
+        const tableauCols = document.querySelectorAll('.tableau');
+        let cardIndex = 0;
+        
+        tableauCols.forEach((col, i) => {
+            for (let j = 0; j <= i; j++) {
+                let card = deck[cardIndex++];
+                if (j === i) card.flip(); // Last card face up
+                
+                // Positioning calculation for "waterfall" effect
+                card.element.style.top = `${j * 25}px`; 
+                col.appendChild(card.element);
+            }
+        });
+
+        // 4. Remaining to Stock
+        const stock = document.getElementById('stock');
+        while(cardIndex < deck.length) {
+            let card = deck[cardIndex++];
+            stock.appendChild(card.element);
+        }
+    }
+
+    // --- BASIC INTERACTION LOGIC (MVP) ---
+    // Note: This is a visual demo logic. Full game logic requires detailed validation rules.
+    
+    let draggedCard = null;
+    let originalParent = null;
+
+    function handleDragStart(e) {
+        // Only allow dragging face-up cards (simple rule for now)
+        // In full version, we check if it's the top card or a valid stack
+        draggedCard = this;
+        originalParent = this.parentNode;
+        e.dataTransfer.setData('text/plain', ''); // Required for Firefox
+        e.dataTransfer.effectAllowed = 'move';
+        setTimeout(() => this.classList.add('hidden'), 0);
+    }
+
+    // Add drop listeners to columns
+    document.querySelectorAll('.pile').forEach(pile => {
+        pile.addEventListener('dragover', e => {
+            e.preventDefault(); // Allow dropping
+            e.dataTransfer.dropEffect = 'move';
+        });
+        
+        pile.addEventListener('dragenter', e => {
+            e.preventDefault();
+            pile.style.borderColor = 'var(--accent-orange)'; // Visual feedback
+        });
+
+        pile.addEventListener('dragleave', e => {
+            pile.style.borderColor = 'rgba(0,0,0,0.1)';
+        });
+
+        pile.addEventListener('drop', e => {
+            e.preventDefault();
+            pile.style.borderColor = 'rgba(0,0,0,0.1)';
+            
+            if (draggedCard) {
+                draggedCard.classList.remove('hidden');
+                
+                // Simple Logic: Just append for now (Visual Test)
+                // In Phase 2, we add the "Rules of Solitaire" check here.
+                
+                // Calculate new position relative to pile
+                // If pile is empty, top is 0. If not, stack it.
+                const cardsInPile = pile.querySelectorAll('.card');
+                const offset = cardsInPile.length * 25; 
+                
+                if(pile.classList.contains('tableau')) {
+                     draggedCard.style.top = `${offset}px`;
+                } else {
+                     draggedCard.style.top = '0px'; // Reset for foundations/waste
+                }
+                
+                pile.appendChild(draggedCard);
+                draggedCard = null;
+            }
+        });
+    });
+
+    // End drag without drop
+    document.addEventListener('dragend', () => {
+        if (draggedCard) {
+            draggedCard.classList.remove('hidden');
+            draggedCard = null;
+        }
+    });
+
+    // Start
+    initGame();
+
+</script>
+</body>
+</html>
