@@ -5,13 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>EDEN SOLITAIRE /// TOOL 03</title>
     <style>
-        /* --- SWISS STYLE ARCHITECTURE v2.0 --- */
+        /* --- EDEN AESTHETICS v3.0 --- */
         :root {
             --bg-color: #e6e6e6; 
             --card-base: #fdfdfd;
             --text-main: #111111;
             --accent-orange: #ff3300; 
-            --accent-blue: #0044ff; /* Selection Highlight */
             --shadow-rest: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
             --shadow-lift: 0 20px 40px rgba(0,0,0,0.2), 0 10px 20px rgba(0,0,0,0.1);
             --font-stack: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -24,7 +23,6 @@
             font-family: var(--font-stack);
             user-select: none;
             -webkit-user-select: none;
-            /* Architectural Concrete Texture */
             background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.08'/%3E%3C/svg%3E");
         }
 
@@ -37,135 +35,104 @@
             box-sizing: border-box;
             max-width: 1200px;
             margin: 0 auto;
+            position: relative;
+            z-index: 1;
         }
 
-        /* Top Row */
-        .top-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 10px 0;
-        }
-        
-        .deck-area, .foundation-area {
-            display: flex;
-            gap: 10px;
+        /* UI Overlay */
+        #win-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            display: none;
         }
 
-        /* Pile Slots */
+        .top-row { display: flex; justify-content: space-between; padding: 10px 0; }
+        .deck-area, .foundation-area { display: flex; gap: 10px; }
+
         .pile {
-            width: 80px; /* Mobile First Size */
-            height: 120px;
+            width: 80px; height: 120px;
             border: 1px solid rgba(0,0,0,0.05);
             background: rgba(0,0,0,0.02);
             border-radius: 6px;
             position: relative;
         }
         
-        /* Foundation Icons */
         .foundation::before {
             content: attr(data-suit);
-            position: absolute;
-            top: 50%; left: 50%;
+            position: absolute; top: 50%; left: 50%;
             transform: translate(-50%, -50%);
-            font-size: 24px;
-            opacity: 0.1;
-            font-weight: bold;
+            font-size: 24px; opacity: 0.1; font-weight: bold;
         }
 
-        /* Tableau (Bottom Row) */
         .tableau-area {
-            display: flex;
-            justify-content: space-between;
-            padding-top: 10px;
-            height: 100%;
+            display: flex; justify-content: space-between;
+            padding-top: 10px; height: 100%;
         }
         
-        .tableau {
-            flex-grow: 0;
-            flex-shrink: 0;
-        }
+        .tableau { flex-grow: 0; flex-shrink: 0; }
 
-        /* --- CARD DESIGN --- */
+        /* --- CARD --- */
         .card {
-            width: 80px;
-            height: 120px;
+            width: 80px; height: 120px;
             background: var(--card-base);
             border-radius: 6px;
             position: absolute;
             box-shadow: var(--shadow-rest);
             cursor: grab;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 6px;
-            box-sizing: border-box;
-            font-weight: 700;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 6px; box-sizing: border-box; font-weight: 700;
             transition: box-shadow 0.2s ease;
-            will-change: transform, top, left;
+            /* No transition on top/left by default to allow physics/drag */
             z-index: 10;
+        }
+
+        /* Transition class for dealing/auto-moves */
+        .card.animated {
+            transition: top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
 
         .card[data-color="red"] { color: var(--accent-orange); }
         .card[data-color="black"] { color: var(--text-main); }
 
-        /* Typography */
         .card-top { font-size: 12px; letter-spacing: -0.5px; line-height: 1; }
         .card-center { 
-            position: absolute; 
-            top: 52%; left: 50%; 
+            position: absolute; top: 52%; left: 50%; 
             transform: translate(-50%, -50%); 
-            font-size: 36px; 
-            letter-spacing: -2px;
+            font-size: 36px; letter-spacing: -2px;
         }
         .card-bottom { align-self: flex-end; transform: rotate(180deg); font-size: 12px; line-height: 1; }
-
-        /* JQK Styling */
+        
         .card[data-value="J"] .card-center,
         .card[data-value="Q"] .card-center,
-        .card[data-value="K"] .card-center {
-            font-size: 50px; 
-            font-weight: 800;
-        }
+        .card[data-value="K"] .card-center { font-size: 50px; font-weight: 800; }
 
-        /* Card Back */
         .card-back {
             background: #111;
             width: 100%; height: 100%;
             border-radius: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: absolute;
-            top: 0; left: 0;
-            z-index: 2;
+            display: flex; align-items: center; justify-content: center;
+            position: absolute; top: 0; left: 0; z-index: 2;
         }
         .card-back::after {
-            content: "EDEN";
-            color: #444;
-            font-size: 8px;
-            letter-spacing: 2px;
-            font-weight: 900;
+            content: "EDEN"; color: #444; font-size: 8px; letter-spacing: 2px; font-weight: 900;
         }
         
-        /* Interaction States */
         .card.dragging {
-            box-shadow: var(--shadow-lift);
-            z-index: 9999 !important;
-            cursor: grabbing;
-            pointer-events: none; /* Let mouse events pass through to drop zones */
+            box-shadow: var(--shadow-lift); z-index: 9999 !important; cursor: grabbing; pointer-events: none;
         }
         
-        /* Empty States */
         #stock { cursor: pointer; }
-        #stock:active { transform: scale(0.98); }
         .refresh-icon {
             font-size: 24px; color: #999; 
             position: absolute; top:50%; left:50%; 
-            transform: translate(-50%,-50%);
-            display: none;
+            transform: translate(-50%,-50%); display: none;
         }
+        
+        /* Cheat Button for Testing (Hidden in corners) */
+        #auto-win { position: fixed; bottom: 0; right: 0; opacity: 0; width: 20px; height: 20px; }
 
-        /* Responsive Adjustments */
         @media (min-width: 768px) {
             .pile, .card { width: 100px; height: 150px; }
             .card-center { font-size: 50px; }
@@ -179,9 +146,7 @@
 <div id="game-board">
     <div class="top-row">
         <div class="deck-area">
-            <div id="stock" class="pile">
-                <div class="refresh-icon">↻</div>
-            </div>
+            <div id="stock" class="pile"><div class="refresh-icon">↻</div></div>
             <div id="waste" class="pile"></div>
         </div>
         <div class="foundation-area">
@@ -202,23 +167,24 @@
         <div id="t-6" class="pile tableau"></div>
     </div>
 </div>
+<div id="win-overlay"></div>
+<button id="auto-win" onclick="forceWin()">W</button>
 
 <script>
     /**
-     * EDEN SOLITAIRE ENGINE v2.0
-     * Features: Validation, Auto-stacking, Ghost-free Dragging
+     * EDEN SOLITAIRE ENGINE v3.0
+     * Added: Windows-style Deal Animation & Victory Bounce Physics
      */
 
     const SUITS = ['h', 'd', 'c', 's'];
     const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    
-    // Mapping for logic
     const VALUE_MAP = { 'A':1, '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, 'J':11, 'Q':12, 'K':13 };
     const COLOR_MAP = { 'h':'red', 'd':'red', 'c':'black', 's':'black' };
     const SYMBOL_MAP = { 'h':'♥', 'd':'♦', 'c':'♣', 's':'♠' };
 
     let deck = [];
-    let dragData = null; // { card, offsetX, offsetY, originalParent, originalNextSibling }
+    let dragData = null; 
+    let gameWon = false;
     
     // DOM Elements
     const stockEl = document.getElementById('stock');
@@ -231,21 +197,23 @@
             this.color = COLOR_MAP[suit];
             this.faceUp = false;
             this.element = this.createEl();
+            // Physics properties for win animation
+            this.vx = 0;
+            this.vy = 0;
+            this.x = 0;
+            this.y = 0;
         }
 
         createEl() {
             const el = document.createElement('div');
-            el.className = 'card';
+            el.className = 'card animated'; // Start with animation enabled
             el.dataset.value = this.value;
             el.dataset.suit = this.suit;
             el.dataset.color = this.color;
             el.dataset.intVal = VALUE_MAP[this.value];
             
-            // Mouse Events for Dragging
             el.addEventListener('mousedown', startDrag);
             el.addEventListener('touchstart', startDrag, {passive: false});
-            
-            // Double Click to Auto-move
             el.addEventListener('dblclick', autoMove);
             
             this.render(el);
@@ -264,15 +232,12 @@
                 const top = document.createElement('div');
                 top.className = 'card-top';
                 top.innerText = `${this.value} ${SYMBOL_MAP[this.suit]}`;
-                
                 const center = document.createElement('div');
                 center.className = 'card-center';
                 center.innerText = ['J','Q','K'].includes(this.value) ? this.value : SYMBOL_MAP[this.suit];
-
                 const bottom = document.createElement('div');
                 bottom.className = 'card-bottom';
                 bottom.innerText = `${this.value} ${SYMBOL_MAP[this.suit]}`;
-
                 el.appendChild(top);
                 el.appendChild(center);
                 el.appendChild(bottom);
@@ -285,62 +250,90 @@
         }
     }
 
-    // --- GAME INITIALIZATION ---
+    // --- GAME INITIALIZATION (ANIMATED DEAL) ---
     function initGame() {
         deck = [];
         SUITS.forEach(s => VALUES.forEach(v => deck.push(new Card(s, v))));
         
-        // Shuffle
+        // Fisher-Yates Shuffle
         for (let i = deck.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [deck[i], deck[j]] = [deck[j], deck[i]];
         }
 
-        // Clear Board
+        // Clean up
         document.querySelectorAll('.pile').forEach(p => {
             if(!p.querySelector('.refresh-icon')) p.innerHTML = '';
         });
         stockEl.innerHTML = '<div class="refresh-icon">↻</div>';
+        gameWon = false;
 
-        // Deal to Tableau
+        // Put all cards in Stock initially (visually)
+        deck.forEach(c => {
+            c.flip(false);
+            c.element.style.top = '0px';
+            c.element.style.left = '0px';
+            stockEl.appendChild(c.element);
+        });
+        updateStockVisuals();
+
+        // Start Dealing Animation Sequence
+        dealCardsAnimated();
+    }
+
+    async function dealCardsAnimated() {
         let cardIdx = 0;
+        
+        // Deal logic structure
         for (let i = 0; i < 7; i++) {
             let col = document.getElementById(`t-${i}`);
             for (let j = 0; j <= i; j++) {
+                if(cardIdx >= deck.length) break;
+                
                 let card = deck[cardIdx++];
-                if (j === i) card.flip(true);
-                card.element.style.top = `${j * 25}px`; // Waterfall
+                // Move card element from Stock to Tableau
                 col.appendChild(card.element);
+                
+                // Force reflow to ensure transition happens
+                card.element.offsetHeight; 
+                
+                // Set final position
+                card.element.style.top = `${j * 25}px`;
+                card.element.style.left = '0px';
+                
+                // Delay for animation effect
+                await new Promise(r => setTimeout(r, 50)); 
+                
+                if (j === i) {
+                    card.flip(true); // Flip the last one
+                    // Small sound placeholder here
+                }
             }
         }
 
-        // Remaining to Stock (Face down)
-        while(cardIdx < deck.length) {
-            let card = deck[cardIdx++];
-            card.flip(false);
-            card.element.style.position = 'absolute';
-            card.element.style.top = '0';
-            stockEl.appendChild(card.element);
-        }
-        
-        updateStockVisuals();
+        // Remaining stay in stock, but we need to ensure they are logically there
+        // (They are already physically there if we didn't move them, but we need to check index)
+        const remaining = deck.slice(cardIdx);
+        remaining.forEach(c => {
+            if(c.element.parentNode !== stockEl) stockEl.appendChild(c.element);
+            c.element.style.top = '0px';
+            c.element.style.left = '0px';
+        });
     }
 
     // --- STOCK LOGIC ---
     stockEl.addEventListener('click', () => {
-        const cards = Array.from(stockEl.querySelectorAll('.card'));
-        if (cards.length > 0) {
-            // Move top card to Waste
-            const cardEl = cards[cards.length - 1];
-            // Find the card object (hacky but works for DOM-first logic)
-            // Ideally we track objects, but for this MVP DOM is state
+        if(gameWon) return;
+        const cardsInStock = Array.from(stockEl.querySelectorAll('.card'));
+        
+        if (cardsInStock.length > 0) {
+            const cardEl = cardsInStock[cardsInStock.length - 1];
             const cardObj = deck.find(c => c.element === cardEl);
             cardObj.flip(true);
             wasteEl.appendChild(cardEl);
-            cardEl.style.top = '0';
-            cardEl.style.left = '0';
+            // Animation reset
+            setTimeout(() => { cardEl.style.top = '0'; cardEl.style.left = '0'; }, 10);
         } else {
-            // Recycle Waste to Stock
             const wasteCards = Array.from(wasteEl.querySelectorAll('.card')).reverse();
             wasteCards.forEach(el => {
                 const cardObj = deck.find(c => c.element === el);
@@ -354,53 +347,47 @@
     function updateStockVisuals() {
         const stockCards = stockEl.querySelectorAll('.card');
         const icon = stockEl.querySelector('.refresh-icon');
-        if (stockCards.length === 0) icon.style.display = 'block';
-        else icon.style.display = 'none';
+        icon.style.display = stockCards.length === 0 ? 'block' : 'none';
     }
 
     // --- DRAG & DROP ENGINE ---
-    
     function startDrag(e) {
+        if(gameWon) return;
         const el = e.target.closest('.card');
         if (!el) return;
         
-        // Logic Check: Can we drag this?
         const cardObj = deck.find(c => c.element === el);
-        if (!cardObj.faceUp) return; // Can't drag face down
+        if (!cardObj.faceUp) return; 
 
-        e.preventDefault(); // Prevent default text selection/ghost
-
+        e.preventDefault(); 
         const touch = e.touches ? e.touches[0] : e;
         const rect = el.getBoundingClientRect();
         
-        // Grab the stack if it's in Tableau
+        // Identify Stack
         let stack = [el];
         if (el.parentNode.classList.contains('tableau')) {
             let next = el.nextElementSibling;
-            while(next) {
-                stack.push(next);
-                next = next.nextElementSibling;
-            }
+            while(next) { stack.push(next); next = next.nextElementSibling; }
         }
+
+        // Disable transitions during drag for responsiveness
+        stack.forEach(c => c.classList.remove('animated'));
 
         dragData = {
             stack: stack,
             offsetX: touch.clientX - rect.left,
             offsetY: touch.clientY - rect.top,
             originalParent: el.parentNode,
-            originalTop: el.style.top, // Save style to revert
-            startClientX: touch.clientX,
-            startClientY: touch.clientY
+            originalNextSibling: el.nextElementSibling // Keep track for revert
         };
 
-        // Visuals: Lift cards
-        stack.forEach(c => {
+        // Move to Body
+        stack.forEach((c, i) => {
             c.classList.add('dragging');
-            document.body.appendChild(c); // Move to body for free float
-            // Position absolutely based on mouse
+            document.body.appendChild(c);
             c.style.left = `${touch.clientX - dragData.offsetX}px`;
-            c.style.top = `${touch.clientY - dragData.offsetY + (stack.indexOf(c) * 25)}px`;
-            c.style.width = getComputedStyle(document.querySelector('.pile')).width; // Maintain size
+            c.style.top = `${touch.clientY - dragData.offsetY + (i * 25)}px`;
+            c.style.width = getComputedStyle(document.querySelector('.pile')).width;
         });
 
         document.addEventListener('mousemove', onDrag);
@@ -413,7 +400,6 @@
         if (!dragData) return;
         const touch = e.touches ? e.touches[0] : e;
         e.preventDefault();
-
         dragData.stack.forEach((c, index) => {
             c.style.left = `${touch.clientX - dragData.offsetX}px`;
             c.style.top = `${touch.clientY - dragData.offsetY + (index * 25)}px`;
@@ -429,101 +415,80 @@
         document.removeEventListener('touchend', endDrag);
 
         const leadCard = dragData.stack[0];
-        const leadRect = leadCard.getBoundingClientRect();
-        
-        // Hit Test: Find what we are dropping on
-        // We hide the dragged card momentarily to see what's underneath
         leadCard.style.display = 'none'; 
-        let elemBelow = document.elementFromPoint(
-            leadRect.left + leadRect.width/2, 
-            leadRect.top + leadRect.height/2
-        );
+        const leadRect = leadCard.getBoundingClientRect();
+        let elemBelow = document.elementFromPoint(leadRect.left + leadRect.width/2, leadRect.top + leadRect.height/2);
         leadCard.style.display = 'flex';
 
         let dropTarget = elemBelow ? elemBelow.closest('.pile, .card') : null;
         let validMove = false;
+        let targetPile = null;
 
         if (dropTarget) {
-            // Determine the actual logic target (Pile or Card?)
-            let targetPile = dropTarget.closest('.pile');
+            targetPile = dropTarget.closest('.pile');
             let targetCard = dropTarget.classList.contains('card') ? dropTarget : null;
-
-            // If dropped on a card, is it the top card of that pile?
-            if (targetCard && targetCard.nextElementSibling) {
-                targetCard = null; // Can only drop on the last card
-            }
+            if (targetCard && targetCard.nextElementSibling) targetCard = null; // Only top card
             
             validMove = checkRules(dragData.stack[0], targetCard, targetPile);
-            
-            if (validMove) {
-                executeMove(dragData.stack, targetPile);
-            }
         }
 
-        if (!validMove) {
+        if (validMove && targetPile) {
+            executeMove(dragData.stack, targetPile);
+        } else {
             revertMove();
         }
 
-        // Cleanup
-        dragData.stack.forEach(c => c.classList.remove('dragging'));
+        // Re-enable animations
+        dragData.stack.forEach(c => {
+            c.classList.remove('dragging');
+            // Trigger reflow then add animated class back
+            void c.offsetWidth; 
+            c.classList.add('animated');
+        });
+        
         dragData = null;
+        checkWinCondition();
     }
 
-    // --- RULES LOGIC ---
+    // --- RULES & LOGIC ---
     function checkRules(cardEl, targetCardEl, targetPileEl) {
         const cardVal = parseInt(cardEl.dataset.intVal);
         const cardColor = cardEl.dataset.color;
         const cardSuit = cardEl.dataset.suit;
         const stackLen = dragData.stack.length;
 
-        // 1. Foundation Drop?
         if (targetPileEl.classList.contains('foundation')) {
-            if (stackLen > 1) return false; // Can only move 1 card to foundation
-            
+            if (stackLen > 1) return false;
             const pSuit = targetPileEl.dataset.type;
             if (cardSuit !== pSuit) return false;
-
             const cardsInF = targetPileEl.querySelectorAll('.card');
-            if (cardsInF.length === 0) {
-                return cardVal === 1; // Must be Ace
-            } else {
-                const topVal = parseInt(cardsInF[cardsInF.length-1].dataset.intVal);
-                return cardVal === topVal + 1; // Ascending
-            }
+            const topVal = cardsInF.length > 0 ? parseInt(cardsInF[cardsInF.length-1].dataset.intVal) : 0;
+            return cardVal === topVal + 1;
         }
 
-        // 2. Tableau Drop?
         if (targetPileEl.classList.contains('tableau')) {
-            // Empty Column
-            if (!targetCardEl) { 
-                return cardVal === 13; // Must be King
-            }
-            // On top of another card
+            if (!targetCardEl) return cardVal === 13; // K on empty
             const targetVal = parseInt(targetCardEl.dataset.intVal);
             const targetColor = targetCardEl.dataset.color;
-            
             return (cardColor !== targetColor) && (cardVal === targetVal - 1);
         }
-
         return false;
     }
 
     function executeMove(cardStack, targetPile) {
-        // Move cards to new parent
         const offsetBase = targetPile.querySelectorAll('.card').length;
         const isTableau = targetPile.classList.contains('tableau');
         
         cardStack.forEach((c, i) => {
             targetPile.appendChild(c);
-            c.style.left = '0';
-            if (isTableau) {
-                c.style.top = `${(offsetBase + i) * 25}px`;
-            } else {
-                c.style.top = '0';
-            }
+            // Use setTimeout to allow browser to register the append, then animate to pos
+            setTimeout(() => {
+                c.style.left = '0px';
+                if (isTableau) c.style.top = `${(offsetBase + i) * 25}px`;
+                else c.style.top = '0px';
+            }, 0);
         });
 
-        // Flip the card that was exposed in the old pile
         const oldP = dragData.originalParent;
         if (oldP.classList.contains('tableau')) {
             const remaining = oldP.querySelectorAll('.card');
@@ -536,53 +501,142 @@
     }
 
     function revertMove() {
-        // Return to original
         const oldP = dragData.originalParent;
         const isTableau = oldP.classList.contains('tableau');
-        const originalCards = Array.from(oldP.querySelectorAll('.card'));
-        const startIndex = originalCards.length; // Approximate logic
         
-        dragData.stack.forEach((c, i) => {
+        dragData.stack.forEach((c) => {
             oldP.appendChild(c);
-            c.style.left = '0';
-            // Restore original position calculation roughly
-            // For perfection, we should have stored exact indices, 
-            // but appending back usually works for simple piles.
-             if (isTableau) {
-                 // Recalculate based on siblings
-                 const idx = Array.from(oldP.children).indexOf(c);
-                 c.style.top = `${idx * 25}px`;
-            } else {
-                c.style.top = '0';
-            }
+            setTimeout(() => {
+                c.style.left = '0px';
+                if (isTableau) {
+                    const idx = Array.from(oldP.children).indexOf(c);
+                    c.style.top = `${idx * 25}px`;
+                } else {
+                    c.style.top = '0px';
+                }
+            }, 0);
         });
     }
 
-    // --- AUTO MOVE (Double Click) ---
     function autoMove(e) {
+        if(gameWon) return;
         e.stopPropagation();
         const cardEl = this;
         const cardObj = deck.find(c => c.element === cardEl);
-        if (!cardObj.faceUp) return;
-        
-        // Only top cards usually (or valid stacks)
-        // For foundation, only single top cards
-        if (cardEl.nextElementSibling) return; 
+        if (!cardObj.faceUp || cardEl.nextElementSibling) return; 
 
-        // Try to find a foundation
         const fPiles = document.querySelectorAll('.foundation');
-        let moved = false;
-        
-        fPiles.forEach(fp => {
-            if (moved) return;
-            // Fake the drag data for checkRules reuse
+        for (let fp of fPiles) {
             dragData = { stack: [cardEl], originalParent: cardEl.parentNode };
             if (checkRules(cardEl, null, fp)) {
                 executeMove([cardEl], fp);
-                moved = true;
+                dragData = null;
+                checkWinCondition();
+                return;
             }
-            dragData = null; // Clean up
+        }
+        dragData = null;
+    }
+
+    function checkWinCondition() {
+        const fCards = document.querySelectorAll('.foundation .card');
+        if (fCards.length === 52) {
+            gameWon = true;
+            setTimeout(startWinAnimation, 500);
+        }
+    }
+
+    function forceWin() {
+        // Debug tool
+        const foundations = document.querySelectorAll('.foundation');
+        deck.forEach((c, i) => {
+            const f = foundations[i % 4];
+            f.appendChild(c.element);
+            c.flip(true);
+            c.element.style.top = '0'; c.element.style.left = '0';
         });
+        checkWinCondition();
+    }
+
+    // --- LEGENDARY WINDOWS BOUNCE ANIMATION ---
+    function startWinAnimation() {
+        const overlay = document.getElementById('win-overlay');
+        overlay.style.display = 'block';
+        
+        // 1. Gather all cards from foundations
+        // We will move them to the body but keep them visually positioned first
+        const allCards = Array.from(document.querySelectorAll('.card'));
+        
+        // Reverse to start from King downwards roughly
+        allCards.reverse();
+
+        let cardIndex = 0;
+        
+        function animateNextCard() {
+            if (cardIndex >= allCards.length) return;
+            
+            const card = allCards[cardIndex];
+            const rect = card.getBoundingClientRect();
+            
+            // Move to body to float freely
+            document.body.appendChild(card);
+            card.style.position = 'fixed';
+            card.style.left = rect.left + 'px';
+            card.style.top = rect.top + 'px';
+            card.classList.remove('animated'); // Disable CSS transitions, use JS Physics
+            
+            // Random Initial Velocity
+            // x: between -4 and 4, y: 0 (drop)
+            const obj = deck.find(c => c.element === card);
+            obj.x = rect.left;
+            obj.y = rect.top;
+            obj.vx = (Math.random() * 10) - 5; 
+            obj.vy = 0;
+            
+            bounceCard(obj);
+            
+            cardIndex++;
+            setTimeout(animateNextCard, 100); // Trigger next card every 100ms
+        }
+        
+        animateNextCard();
+    }
+
+    function bounceCard(cardObj) {
+        const gravity = 0.5;
+        const friction = 0.8; // Energy loss on bounce
+        const floor = window.innerHeight - 150; // Keep slightly above bottom
+        
+        function step() {
+            cardObj.vy += gravity;
+            cardObj.x += cardObj.vx;
+            cardObj.y += cardObj.vy;
+            
+            // Floor Collision
+            if (cardObj.y > floor) {
+                cardObj.y = floor;
+                cardObj.vy *= -friction; // Bounce up with less energy
+                
+                // If velocity is very low, stop bouncing? No, let it slide off screen if needed
+                if (Math.abs(cardObj.vy) < gravity) cardObj.vy = 0;
+            }
+            
+            // Wall Collision
+            if (cardObj.x <= 0 || cardObj.x >= window.innerWidth - 80) {
+                cardObj.vx *= -1;
+            }
+            
+            // Render
+            cardObj.element.style.top = cardObj.y + 'px';
+            cardObj.element.style.left = cardObj.x + 'px';
+            
+            // Stop loop if off screen (bottom or sides too far?)
+            // Actually Windows cards just pile up or slide off. Let's keep them bouncing until off screen x
+            if (cardObj.x > -100 && cardObj.x < window.innerWidth + 100) {
+                requestAnimationFrame(step);
+            }
+        }
+        requestAnimationFrame(step);
     }
 
     initGame();
